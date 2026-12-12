@@ -78,24 +78,53 @@ footer{text-align:center;color:#c9b6c5;font:10px Arial,sans-serif;letter-spacing
 </main>
 <script>
 (()=>{
-  let ctx=null, started=false, timer=null;
-  const notes=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,1046.5,783.99,659.25,587.33,523.25];
-  let i=0;
+  let ctx=null, started=false, timer=null, noteIndex=0;
+  // Melodia original, suave, em estilo de caixinha de música.
+  const melody=[
+    [659.25,0.42],[783.99,0.42],[880.00,0.72],[783.99,0.42],
+    [659.25,0.42],[587.33,0.72],[523.25,0.42],[587.33,0.42],
+    [659.25,0.85],[523.25,0.42],[587.33,0.42],[659.25,0.72],
+    [587.33,0.42],[523.25,0.42],[493.88,0.85],[523.25,0.95]
+  ];
 
-  function play(){
+  function playNote(frequency,duration){
     if(!ctx || ctx.state!=="running") return;
     const now=ctx.currentTime;
-    const oscillator=ctx.createOscillator();
-    const gain=ctx.createGain();
-    oscillator.type="sine";
-    oscillator.frequency.value=notes[i++%notes.length];
-    gain.gain.setValueAtTime(.0001,now);
-    gain.gain.exponentialRampToValueAtTime(.12,now+.025);
-    gain.gain.exponentialRampToValueAtTime(.0001,now+.75);
-    oscillator.connect(gain);
-    gain.connect(ctx.destination);
-    oscillator.start(now);
-    oscillator.stop(now+.78);
+    const fundamental=ctx.createOscillator();
+    const overtone=ctx.createOscillator();
+    const volume=ctx.createGain();
+    const shimmer=ctx.createGain();
+
+    fundamental.type="sine";
+    overtone.type="sine";
+    fundamental.frequency.setValueAtTime(frequency,now);
+    overtone.frequency.setValueAtTime(frequency*2.756,now);
+
+    volume.gain.setValueAtTime(0.0001,now);
+    volume.gain.exponentialRampToValueAtTime(0.075,now+0.012);
+    volume.gain.exponentialRampToValueAtTime(0.0001,now+duration);
+
+    shimmer.gain.setValueAtTime(0.0001,now);
+    shimmer.gain.exponentialRampToValueAtTime(0.018,now+0.01);
+    shimmer.gain.exponentialRampToValueAtTime(0.0001,now+Math.min(duration,0.38));
+
+    fundamental.connect(volume);
+    overtone.connect(shimmer);
+    volume.connect(ctx.destination);
+    shimmer.connect(ctx.destination);
+
+    fundamental.start(now);
+    overtone.start(now);
+    fundamental.stop(now+duration+0.03);
+    overtone.stop(now+Math.min(duration,0.4)+0.03);
+  }
+
+  function playNext(){
+    if(!ctx || ctx.state!=="running") return;
+    const [frequency,duration]=melody[noteIndex%melody.length];
+    noteIndex++;
+    playNote(frequency,duration);
+    timer=window.setTimeout(playNext,(duration+0.13)*1000);
   }
 
   async function startMusic(){
@@ -107,17 +136,14 @@ footer{text-align:center;color:#c9b6c5;font:10px Arial,sans-serif;letter-spacing
       if(ctx.state!=="running") await ctx.resume();
       if(ctx.state!=="running") return;
       started=true;
-      play();
-      timer=window.setInterval(play,520);
+      playNext();
     }catch(error){
-      // Se o navegador bloquear a reprodução automática, tentamos novamente
-      // no primeiro toque ou tecla da visitante.
+      // O navegador pode exigir um toque antes de liberar o áudio.
     }
   }
 
-  // Tenta iniciar assim que a página carregar.
+  // Tenta iniciar ao carregar; se o navegador bloquear, tenta no primeiro toque.
   window.addEventListener("load",startMusic,{once:true});
-  // Se o Chrome bloquear o autoplay, o primeiro toque/tecla libera a música.
   window.addEventListener("pointerdown",startMusic);
   window.addEventListener("keydown",startMusic);
 })();
