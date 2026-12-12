@@ -77,6 +77,49 @@ footer{text-align:center;color:#c9b6c5;font:10px Arial,sans-serif;letter-spacing
 <footer>FEITO COM CARINHO, PENSANDO EM VOCÊ</footer>
 </main>
 <script>
-(()=>{let started=false;function startMusic(){if(started)return;started=true;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC();if(ctx.state==="suspended")ctx.resume();const notes=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,1046.5,783.99,659.25,587.33,523.25];let i=0;function play(){if(ctx.state!=="running")return;const now=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=notes[i++%notes.length];g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.12,now+.025);g.gain.exponentialRampToValueAtTime(.0001,now+.75);o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+.78)}play();window.setInterval(play,520)}catch(e){}}window.addEventListener("pointerdown",startMusic,{once:true});window.addEventListener("keydown",startMusic,{once:true})})();
+(()=>{
+  let ctx=null, started=false, timer=null;
+  const notes=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,1046.5,783.99,659.25,587.33,523.25];
+  let i=0;
+
+  function play(){
+    if(!ctx || ctx.state!=="running") return;
+    const now=ctx.currentTime;
+    const oscillator=ctx.createOscillator();
+    const gain=ctx.createGain();
+    oscillator.type="sine";
+    oscillator.frequency.value=notes[i++%notes.length];
+    gain.gain.setValueAtTime(.0001,now);
+    gain.gain.exponentialRampToValueAtTime(.12,now+.025);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.75);
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.start(now);
+    oscillator.stop(now+.78);
+  }
+
+  async function startMusic(){
+    if(started) return;
+    try{
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContextClass) return;
+      if(!ctx) ctx=new AudioContextClass();
+      if(ctx.state!=="running") await ctx.resume();
+      if(ctx.state!=="running") return;
+      started=true;
+      play();
+      timer=window.setInterval(play,520);
+    }catch(error){
+      // Se o navegador bloquear a reprodução automática, tentamos novamente
+      // no primeiro toque ou tecla da visitante.
+    }
+  }
+
+  // Tenta iniciar assim que a página carregar.
+  window.addEventListener("load",startMusic,{once:true});
+  // Se o Chrome bloquear o autoplay, o primeiro toque/tecla libera a música.
+  window.addEventListener("pointerdown",startMusic);
+  window.addEventListener("keydown",startMusic);
+})();
 </script>
 </body></html>
